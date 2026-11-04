@@ -1,5 +1,29 @@
 { config, pkgs, inputs, ... }:
 
+let
+  anowmSession =
+    (pkgs.runCommand "anowm-session" {} ''
+      mkdir -p $out/bin $out/share/wayland-sessions
+
+      cat > $out/bin/anowm-session <<'EOF'
+#!/bin/sh
+mkdir -p "$HOME/.local/state"
+exec ${inputs.anowm.packages.${pkgs.system}.default}/bin/anowm --backend udev >>"$HOME/.local/state/anowm-native.log" 2>&1
+EOF
+      chmod +x $out/bin/anowm-session
+
+      cat > $out/share/wayland-sessions/anowm.desktop <<EOF
+[Desktop Entry]
+Name=AnoWM
+Comment=Minimal tiling Wayland compositor
+Type=Application
+DesktopNames=AnoWM
+Exec=$out/bin/anowm-session
+EOF
+    '') // {
+      providedSessions = [ "anowm" ];
+    };
+in
 {
   imports = [
     # Include the results of the hardware scan.
@@ -14,6 +38,12 @@
 
   # Enable networking
   networking.networkmanager.enable = true;
+
+  # Разрешить доступ к NEXUS из локальной сети
+  networking.firewall = {
+    enable = true;
+    allowedTCPPorts = [ 8000 ];
+  };
 
   # Set your time zone.
   time.timeZone = "Asia/Almaty";
@@ -38,6 +68,7 @@
 
   # Enable the KDE Plasma Desktop Environment.
   services.displayManager.sddm.enable = true;
+  services.displayManager.sessionPackages = [ anowmSession ];
   services.desktopManager.plasma6.enable = true;
 
   # Configure keymap in X11
@@ -63,7 +94,7 @@
   users.users."anoplay" = {
     isNormalUser = true;
     description = "anoplay";
-    extraGroups = [ "networkmanager" "wheel" ];
+    extraGroups = [ "networkmanager" "wheel" "adbusers" ];
     packages = with pkgs; [
       kdePackages.kate
     ];
@@ -71,6 +102,12 @@
 
   # Install firefox.
   programs.firefox.enable = true;
+
+  # Enable Niri Wayland Compositor
+  programs.niri = {
+    enable = true;
+    # Package defaults to pkgs.niri
+  };
 
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
@@ -88,12 +125,17 @@
     waybar
     flatpak
     wofi
+    btop
     telegram-desktop
     discord
     hyprlock
+    jdk25
     kitty
     fastfetch
+    steam-run
+    python3
     git
+    android-tools # <--- Added ADB/fastboot commands here
     # Переписано под использование inputs через флейк
     inputs.fetch.defaultPackage.${pkgs.system} or inputs.fetch.${pkgs.system}.default or inputs.fetch
   ];
@@ -109,7 +151,9 @@
   # Поддержка порталов для нормальной работы окон и скриншотов
   xdg.portal = {
     enable = true;
-    extraPortals = [ pkgs.xdg-desktop-portal-hyprland ];
+    extraPortals = [
+      pkgs.xdg-desktop-portal-gnome # Recommended portal backend for Niri
+    ];
   };
 
   # Enable OpenGL / graphics
@@ -135,8 +179,8 @@
   virtualisation.libvirtd.enable = true;
   programs.virt-manager.enable = true;
 
-#  virtualisation.virtualbox.host.enable = true;
-#  users.extraGroups.vboxusers.members = [ "anoplay" ];
+# virtualisation.virtualbox.host.enable = true;
+# users.extraGroups.vboxusers.members = [ "anoplay" ];
 
   boot.loader = {
     efi = {
@@ -150,4 +194,5 @@
       useOSProber = true;
     };
   };
+services.displayManager.defaultSession = "niri";
 }

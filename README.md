@@ -2,8 +2,6 @@
 ## 1. Prepare for building
 (by NixOS manual)
 ## 2. Build
-sudo rm /mnt/etc/nixos/flake.lock
-
 cd /mnt/etc/nixos 
 
 sudo nix flake update --extra-experimental-features "nix-command flakes"

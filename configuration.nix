@@ -26,29 +26,24 @@ EOF
 in
 {
   imports = [
-    # Include the results of the hardware scan.
     ./hardware-configuration.nix
-#   ./disk.nix
+    inputs.noctalia.nixosModules.default
   ];
 
-  # Use latest kernel.
-  boot.kernelPackages = pkgs.linuxPackages_7_2;
+  boot.kernelPackages = pkgs.linuxPackages;
 
-  networking.hostName = "nixos"; # Define your hostname.
-
-  # Enable networking
+  nixpkgs.config.allowUnfree = true;
+ 
+  networking.hostName = "nixos";
   networking.networkmanager.enable = true;
 
-  # Разрешить доступ к NEXUS из локальной сети
   networking.firewall = {
     enable = true;
     allowedTCPPorts = [ 8000 ];
   };
 
-  # Set your time zone.
   time.timeZone = "Asia/Almaty";
 
-  # Select internationalisation properties.
   i18n.defaultLocale = "en_US.UTF-8";
 
   i18n.extraLocaleSettings = {
@@ -63,26 +58,30 @@ in
     LC_TIME = "kk_KZ.UTF-8";
   };
 
-  # Enable the X11 windowing system.
+  # X11 compatibility and SDDM
   services.xserver.enable = true;
-
-  # Enable the KDE Plasma Desktop Environment.
   services.displayManager.sddm.enable = true;
   services.displayManager.sessionPackages = [ anowmSession ];
   services.desktopManager.plasma6.enable = true;
 
-  # Configure keymap in X11
   services.xserver.xkb = {
     layout = "us";
     variant = "";
   };
 
-  # Enable CUPS to print documents.
-  services.printing.enable = true;
+  services.openssh = {
+    enable = true;
+    settings = {
+      PermitRootLogin = "no";
+      PasswordAuthentication = true;
+    };
+  };
 
-  # Enable sound with pipewire.
+  # Sound
+  services.printing.enable = true;
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
+
   services.pipewire = {
     enable = true;
     alsa.enable = true;
@@ -90,29 +89,71 @@ in
     pulse.enable = true;
   };
 
-  # Define a user account.
+  # User
   users.users."anoplay" = {
     isNormalUser = true;
     description = "anoplay";
-    extraGroups = [ "networkmanager" "wheel" "adbusers" ];
+    extraGroups = [
+      "networkmanager"
+      "wheel"
+      "adbusers"
+      "libvirtd"
+    ];
+
     packages = with pkgs; [
       kdePackages.kate
     ];
   };
 
-  # Install firefox.
   programs.firefox.enable = true;
+  programs.noctalia.enable = true;
 
-  # Enable Niri Wayland Compositor
-  programs.niri = {
+  # Wayland compositors
+  programs.niri.enable = true;
+
+  programs.hyprland = {
     enable = true;
-    # Package defaults to pkgs.niri
+    xwayland.enable = true;
   };
 
-  # Allow unfree packages
-  nixpkgs.config.allowUnfree = true;
+  programs.xwayland.enable = true;
 
-  # List packages installed in system profile.
+  # Steam
+  programs.steam = {
+    enable = true;
+    gamescopeSession.enable = true;
+    remotePlay.openFirewall = true;
+    dedicatedServer.openFirewall = true;
+  };
+
+  # Graphics
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true;
+  };
+
+  # NVIDIA
+  services.xserver.videoDrivers = [ "nvidia" ];
+
+  hardware.nvidia = {
+    modesetting.enable = true;
+    open = false;
+    nvidiaSettings = true;
+    package = config.boot.kernelPackages.nvidiaPackages.production;
+  };
+
+  # Ollama - unstable + NVIDIA CUDA
+  services.ollama = {
+    enable = true;
+    package = (import inputs.nixpkgs-unstable {
+      system = pkgs.stdenv.hostPlatform.system;
+      config.allowUnfree = true;
+    }).ollama-cuda;
+    host = "127.0.0.1";
+    port = 11434;
+  };
+
+  # System packages
   environment.systemPackages = with pkgs; [
     zsh
     qemu
@@ -124,6 +165,7 @@ in
     wget
     waybar
     flatpak
+    xwayland-satellite
     wofi
     btop
     telegram-desktop
@@ -132,41 +174,23 @@ in
     jdk25
     kitty
     fastfetch
-    steam-run
     python3
     git
-    android-tools # <--- Added ADB/fastboot commands here
-    # Переписано под использование inputs через флейк
-    inputs.fetch.defaultPackage.${pkgs.system} or inputs.fetch.${pkgs.system}.default or inputs.fetch
+    android-tools
+
+    inputs.fetch.defaultPackage.${pkgs.system}
+      or inputs.fetch.${pkgs.system}.default
+      or inputs.fetch
+
+    inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
-  system.stateVersion = "26.05";
-
-  # Включаем Hyprland и XWayland
-  programs.hyprland = {
-    enable = true;
-    xwayland.enable = true;
-  };
-
-  # Поддержка порталов для нормальной работы окон и скриншотов
+  # Portals
   xdg.portal = {
     enable = true;
     extraPortals = [
-      pkgs.xdg-desktop-portal-gnome # Recommended portal backend for Niri
+      pkgs.xdg-desktop-portal-gnome
     ];
-  };
-
-  # Enable OpenGL / graphics
-  hardware.graphics.enable = true;
-
-  # Load nvidia driver for Xorg and Wayland
-  services.xserver.videoDrivers = [ "nvidia" ];
-
-  hardware.nvidia = {
-    modesetting.enable = true;
-    open = false;
-    nvidiaSettings = true;
-    package = config.boot.kernelPackages.nvidiaPackages.production;
   };
 
   fonts = {
@@ -176,17 +200,17 @@ in
     ];
   };
 
+  # Virtualisation
   virtualisation.libvirtd.enable = true;
   programs.virt-manager.enable = true;
 
-# virtualisation.virtualbox.host.enable = true;
-# users.extraGroups.vboxusers.members = [ "anoplay" ];
-
+  # Bootloader
   boot.loader = {
     efi = {
       canTouchEfiVariables = true;
       efiSysMountPoint = "/boot";
     };
+
     grub = {
       enable = true;
       efiSupport = true;
@@ -194,5 +218,8 @@ in
       useOSProber = true;
     };
   };
-services.displayManager.defaultSession = "niri";
+
+  services.displayManager.defaultSession = "niri";
+
+  system.stateVersion = "26.05";
 }

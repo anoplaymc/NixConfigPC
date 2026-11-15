@@ -16,6 +16,7 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     determinate.url = "https://flakehub.com/f/DeterminateSystems/determinate/3";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/master";
     
     # Добавляем твой репозиторий сюда:
     fetch.url = "github:areofyl/fetch";
@@ -24,6 +25,10 @@
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+    noctalia = {
+      url = "github:noctalia-dev/noctalia";
+      inputs.nixpkgs.follows = "nixpkgs"; # this line is optional, prevents downloading two versions of nixpkgs but d>
     };
   };
 

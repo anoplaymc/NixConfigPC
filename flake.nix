@@ -20,7 +20,6 @@
     
     # Добавляем твой репозиторий сюда:
     fetch.url = "github:areofyl/fetch";
-    anowm.url = "git+file:///home/anoplay/src/AnoWM-merged?ref=refs/heads/integration/merged";
 
     disko = {
       url = "github:nix-community/disko";

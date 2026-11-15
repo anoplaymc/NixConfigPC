@@ -1,29 +1,4 @@
 { config, pkgs, inputs, ... }:
-
-let
-  anowmSession =
-    (pkgs.runCommand "anowm-session" {} ''
-      mkdir -p $out/bin $out/share/wayland-sessions
-
-      cat > $out/bin/anowm-session <<'EOF'
-#!/bin/sh
-mkdir -p "$HOME/.local/state"
-exec ${inputs.anowm.packages.${pkgs.system}.default}/bin/anowm --backend udev >>"$HOME/.local/state/anowm-native.log" 2>&1
-EOF
-      chmod +x $out/bin/anowm-session
-
-      cat > $out/share/wayland-sessions/anowm.desktop <<EOF
-[Desktop Entry]
-Name=AnoWM
-Comment=Minimal tiling Wayland compositor
-Type=Application
-DesktopNames=AnoWM
-Exec=$out/bin/anowm-session
-EOF
-    '') // {
-      providedSessions = [ "anowm" ];
-    };
-in
 {
   imports = [
     ./hardware-configuration.nix
@@ -61,7 +36,6 @@ in
   # X11 compatibility and SDDM
   services.xserver.enable = true;
   services.displayManager.sddm.enable = true;
-  services.displayManager.sessionPackages = [ anowmSession ];
   services.desktopManager.plasma6.enable = true;
 
   services.xserver.xkb = {

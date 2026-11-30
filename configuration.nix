@@ -1,22 +1,73 @@
 { config, pkgs, inputs, ... }:
+
 {
   imports = [
     ./hardware-configuration.nix
     inputs.noctalia.nixosModules.default
   ];
 
-  boot.kernelPackages = pkgs.linuxPackages;
+  boot.kernelPackages = pkgs.linuxPackages_latest;
 
   nixpkgs.config.allowUnfree = true;
- 
+
+  # Nix-ld: compatibility with generic Linux binaries (ALVR)
+  programs.nix-ld = {
+    enable = true;
+
+    libraries = with pkgs; [
+      stdenv.cc.cc
+      zlib
+      glib
+      openssl
+      curl
+
+      # GTK
+      gtk3
+      dbus
+      fontconfig
+      freetype
+
+      # Graphics / OpenGL / Vulkan
+      libGL
+      libglvnd
+      vulkan-loader
+      libdrm
+      libgbm
+
+      # VA-API
+      libva
+
+      # Wayland
+      wayland
+      wayland.dev
+      libxkbcommon
+
+      # X11
+      libx11
+      libxext
+      libxrender
+      libxcb
+
+      # Audio
+      alsa-lib
+      libpulseaudio
+
+      # Device support
+      libudev-zero
+    ];
+  };
+
+  # Networking
   networking.hostName = "nixos";
   networking.networkmanager.enable = true;
 
   networking.firewall = {
     enable = true;
     allowedTCPPorts = [ 8000 ];
+    allowedUDPPorts = [ 27015 ];
   };
 
+  # Time and locale
   time.timeZone = "Asia/Almaty";
 
   i18n.defaultLocale = "en_US.UTF-8";
@@ -43,6 +94,7 @@
     variant = "";
   };
 
+  # SSH
   services.openssh = {
     enable = true;
     settings = {
@@ -50,6 +102,9 @@
       PasswordAuthentication = true;
     };
   };
+
+  # Tailscale
+  services.tailscale.enable = true;
 
   # Sound
   services.printing.enable = true;
@@ -67,11 +122,15 @@
   users.users."anoplay" = {
     isNormalUser = true;
     description = "anoplay";
+
     extraGroups = [
       "networkmanager"
       "wheel"
       "adbusers"
       "libvirtd"
+      "video"
+      "render"
+      "vboxusers"
     ];
 
     packages = with pkgs; [
@@ -79,6 +138,7 @@
     ];
   };
 
+  # Applications
   programs.firefox.enable = true;
   programs.noctalia.enable = true;
 
@@ -100,6 +160,15 @@
     dedicatedServer.openFirewall = true;
   };
 
+  # Waydroid
+  virtualisation.waydroid.enable = true;
+  virtualisation.waydroid.package = pkgs.waydroid-nftables;
+
+  # VirtualBox
+  virtualisation.virtualbox.host = {
+    enable = true;
+  };
+
   # Graphics
   hardware.graphics = {
     enable = true;
@@ -119,10 +188,12 @@
   # Ollama - unstable + NVIDIA CUDA
   services.ollama = {
     enable = true;
+
     package = (import inputs.nixpkgs-unstable {
       system = pkgs.stdenv.hostPlatform.system;
       config.allowUnfree = true;
     }).ollama-cuda;
+
     host = "127.0.0.1";
     port = 11434;
   };
@@ -133,24 +204,39 @@
     qemu
     virt-manager
     OVMF
+    gnumake
+    gcc
     awww
     vim
     cairomm_1_16
     wget
     waybar
+    steamcmd
+    steam-run
+    tmux
     flatpak
     xwayland-satellite
+    wineWowPackages.stable
+    winetricks
     wofi
     btop
     telegram-desktop
     discord
     hyprlock
+    opencode
+    rustdesk
+    waydroid
     jdk25
     kitty
     fastfetch
     python3
     git
     android-tools
+
+    # ALVR-related diagnostics
+    vulkan-tools
+    pciutils
+    mesa-demos
 
     inputs.fetch.defaultPackage.${pkgs.system}
       or inputs.fetch.${pkgs.system}.default
@@ -167,14 +253,16 @@
     ];
   };
 
+  # Fonts
   fonts = {
     fontconfig.enable = true;
+
     packages = with pkgs; [
       nerd-fonts.jetbrains-mono
     ];
   };
 
-  # Virtualisation
+  # Virtualisation (KVM / QEMU)
   virtualisation.libvirtd.enable = true;
   programs.virt-manager.enable = true;
 

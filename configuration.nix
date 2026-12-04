@@ -10,6 +10,16 @@
 
   nixpkgs.config.allowUnfree = true;
 
+  nix.settings = {
+    substituters = [
+      "https://cache.nixos.org"
+    ];
+    trusted-public-keys = [
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+    ];
+    fallback = true;
+  };
+
   # Nix-ld: compatibility with generic Linux binaries (ALVR)
   programs.nix-ld = {
     enable = true;
@@ -39,7 +49,6 @@
 
       # Wayland
       wayland
-      wayland.dev
       libxkbcommon
 
       # X11
@@ -192,27 +201,23 @@
     package = config.boot.kernelPackages.nvidiaPackages.production;
   };
 
-  # Ollama - unstable + NVIDIA CUDA 
+  # Ollama - быстрый вариант из основного pkgs без тяжёлого отдельного CUDA-импорта
   services.ollama = {
     enable = true;
-
-    package = (import inputs.nixpkgs-unstable {
-      system = pkgs.stdenv.hostPlatform.system;
-      config.allowUnfree = true;
-    }).ollama-cuda;
-
+    package = pkgs.ollama;
     host = "0.0.0.0";
     port = 11434;
+    environmentVariables = {
+      OLLAMA_VULKAN = "1";
+    };
   };
 
   # Starship
   programs.starship = {
-      enable = true;
-      # Настройки внешнего вида (опционально, создаст ~/.config/starship.toml или заменит его)
-      settings = {
-        add_newline = false;
-        # Можешь добавить любые другие параметры из документации Starship
-      };
+    enable = true;
+    settings = {
+      add_newline = false;
+    };
   };
 
   # Flatpak
@@ -236,8 +241,6 @@
     tmux
     flatpak
     xwayland-satellite
-    wineWowPackages.stable
-    winetricks
     wofi
     btop
     telegram-desktop

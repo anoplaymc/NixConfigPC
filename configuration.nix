@@ -6,7 +6,7 @@
     inputs.noctalia.nixosModules.default
   ];
 
-  boot.kernelPackages = pkgs.linuxPackages_latest;
+  boot.kernelPackages = inputs.nix-cachyos-kernel.legacyPackages.x86_64-linux.linuxPackages-cachyos-latest;
 
   nixpkgs.config.allowUnfree = true;
 
@@ -63,8 +63,15 @@
 
   networking.firewall = {
     enable = true;
-    allowedTCPPorts = [ 8000 ];
+    allowedTCPPorts = [ 8000 11434 ];
     allowedUDPPorts = [ 27015 ];
+  };
+
+  # Zsh
+  programs.zsh = {
+    enable = true;
+    syntaxHighlighting.enable = true;
+    autosuggestions.enable = true;
   };
 
   # Time and locale
@@ -185,7 +192,7 @@
     package = config.boot.kernelPackages.nvidiaPackages.production;
   };
 
-  # Ollama - unstable + NVIDIA CUDA
+  # Ollama - unstable + NVIDIA CUDA 
   services.ollama = {
     enable = true;
 
@@ -194,9 +201,22 @@
       config.allowUnfree = true;
     }).ollama-cuda;
 
-    host = "127.0.0.1";
+    host = "0.0.0.0";
     port = 11434;
   };
+
+  # Starship
+  programs.starship = {
+      enable = true;
+      # Настройки внешнего вида (опционально, создаст ~/.config/starship.toml или заменит его)
+      settings = {
+        add_newline = false;
+        # Можешь добавить любые другие параметры из документации Starship
+      };
+  };
+
+  # Flatpak
+  services.flatpak.enable = true;
 
   # System packages
   environment.systemPackages = with pkgs; [
